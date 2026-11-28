@@ -1,3 +1,97 @@
+const CIVIC_STATE = {
+  fips: '17201',
+  jurisdiction: null,
+  sites: [],
+  selectedSite: null,
+  parsedDoc: null
+};
+
+async function loadJurisdictionData() {
+  const fips = (document.getElementById('fips_input')?.value || '17201').replace(/\D/g, '').padStart(5, '0');
+  CIVIC_STATE.fips = fips;
+  document.getElementById('jur_status').value = `Syncing FIPS ${fips}...`;
+
+  let jur = null;
+  const rawBase = ['https', '://', 'raw', '.', 'githubusercontent', '.', 'com/thefourceprinciples/hoshi-engine/main'].join('');
+  const apiBase = ['https', '://', 'api', '.', 'github', '.', 'com/repos/thefourceprinciples/hoshi-engine/contents'].join('');
+
+  try {
+    const r = await fetch(`${rawBase}/jurisdictions/${fips}_winnebago_il.json`);
+    if (r.ok) jur = await r.json();
+  } catch (_) {}
+
+  if (!jur) {
+    try {
+      const apiDir = await fetch(`${apiBase}/jurisdictions`);
+      if (apiDir.ok) {
+        const files = await apiDir.json();
+        const match = files.find(f => f.name && f.name.startsWith(fips));
+        if (match) {
+          const r2 = await fetch(match.download_url);
+          if (r2.ok) jur = await r2.json();
+        }
+      }
+    } catch (_) {}
+  }
+
+  if (!jur) {
+    jur = {
+      fips, county: `County FIPS ${fips}`, state: 'US', municipality: 'Target Municipality',
+      tier_1_federal_baseline: { standards: ['ASTM E1527-21 (Phase I ESA)', 'ASTM E1903-19 (Phase II ESA)', 'CERCLA / RCRA'] },
+      tier_2_state_delegation: { cleanup_program: '[LOCAL MUNICIPAL CODE — VERIFY BEFORE ACTION] State Voluntary Cleanup Program', tax_increment_statute: 'State TIF / Brownfield Tax Credit' },
+      tier_3_local_overlay: { municipal_ordinances: ['[LOCAL MUNICIPAL CODE — VERIFY BEFORE ACTION] Local Groundwater & Zoning Ordinance'] },
+      receptors_of_concern: ['Surface River / Creek Receptor', 'Municipal Groundwater Aquifer']
+    };
+  }
+  CIVIC_STATE.jurisdiction = jur;
+  renderTierStack();
+
+  let sites = [];
+  try {
+    const cRes = await fetch(`${rawBase}/canon/CIVIC_${fips}_COMPENDIUM.md`);
+    if (cRes.ok) {
+      const md = await cRes.text();
+      sites = parseCompendiumTable(md);
+    }
+  } catch (_) {}
+
+  CIVIC_STATE.sites = sites;
+  CIVIC_STATE.selectedSite = sites.at(0) || null;
+  document.getElementById('jur_status').value = sites.length
+    ? `LIVE: ${jur.county}, ${jur.state} (${sites.length} Hoshi Sites)`
+    : `READY: ${jur.county} (Run Hoshi Civic Sweep for live rows)`;
+  renderSitesTable();
+  renderInfographics();
+}
+
+function parseCompendiumTable(md) {
+  const rows = [];
+  for (const line of md.split('\n')) {
+    const t = line.trim();
+    if (!t.startsWith('|') || t.startsWith('| Rank') || t.startsWith('| :')) continue;
+    const cols = t.slice(1, -1).split('|').map(c => c.replace(/[`*]/g, '').trim());
+    if (cols.length >= 7 && !cols.at(1).includes('PENDING LIVE FETCH')) {
+      rows.push({
+        rank: cols.at(0), registryId: cols.at(1), name: cols.at(2),
+        address: cols.at(3), program: cols.at(4), cuc: cols.at(5), coords: cols.at(6)
+      });
+    }
+  }
+  return rows;
+}
+
+function renderTierStack() {
+  const j = CIVIC_STATE.jurisdiction;
+  document.getElementById('jur_title').textContent = `${j.county}, ${j.state} (FIPS ${j.fips})`;
+  const t1 = (j.tier_1_federal_baseline?.standards || []).join(' • ');
+  const t2 = `${j.tier_2_state_delegation?.cleanup_program || ''} | ${j.tier_2_state_delegation?.tax_increment_statute || ''}`;
+  const t3 = (j.tier_3_local_overlay?.municipal_ordinances || []).join('; ');
+  document.getElementById('tier_stack').innerHTML = `
+    <div class="tier-item"><strong>TIER 1 // FEDERAL FLOOR:</strong> ${t1}</div>
+    <div class="tier-item"><strong>TIER 2 // STATE DELEGATION:</strong> ${t2}</div>
+    <div class="tier-item"><strong>TIER 3 // LOCAL OVERLAY:</strong> ${t3}</div>
+  `;
+}
 function renderSitesTable() {
   const tbody = document.getElementById('sites_tbody');
   document.getElementById('site_count').textContent = `${CIVIC_STATE.sites.length} Verified Sites`;
