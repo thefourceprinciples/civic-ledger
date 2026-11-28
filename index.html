@@ -21,7 +21,7 @@
     header h1 span { color: var(--accent); }
     header p { font-size: 0.78rem; color: #94a3b8; }
     .actions { display: flex; flex-wrap: wrap; gap: 8px; }
-    button, input, select {
+    button, input, select, textarea {
       background: rgba(255,255,255,0.06); color: var(--text); border: 1px solid var(--border);
       padding: 6px 11px; border-radius: 6px; font-family: var(--mono); font-size: 0.78rem;
     }
@@ -32,10 +32,11 @@
       display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 10px;
       background: var(--panel); border: 1px solid var(--border); border-radius: 10px; padding: 14px;
     }
-    .control-bar label { display: block; font-size: 0.7rem; font-family: var(--mono); color: var(--accent); margin-bottom: 4px; }
-    .control-bar input, .control-bar select { width: 100%; }
+    .control-bar label, .intake-grid label { display: block; font-size: 0.7rem; font-family: var(--mono); color: var(--accent); margin-bottom: 4px; }
+    .control-bar input, .control-bar select, .intake-grid input, .intake-grid textarea { width: 100%; }
+    .intake-grid { display: grid; grid-template-columns: 1fr 2fr; gap: 12px; }
     .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
-    @media (max-width: 860px) { .grid-2 { grid-template-columns: 1fr; } }
+    @media (max-width: 860px) { .grid-2, .intake-grid { grid-template-columns: 1fr; } }
     .card {
       background: var(--panel); border: 1px solid var(--border); border-radius: 10px; padding: 14px;
       display: flex; flex-direction: column; gap: 10px;
@@ -70,6 +71,7 @@
   </div>
   <div class="actions">
     <button onclick="loadJurisdictionData()">Sync Hoshi Canon</button>
+    <button onclick="openStateDocExplorer()">Open IEPA Document Explorer (BOL)</button>
     <button onclick="window.print()">Print / Save PDF Report</button>
     <button class="primary" id="payload_btn" onclick="copyCivicLumenPayload()">Copy Lumen Audit Payload</button>
   </div>
@@ -92,6 +94,21 @@
     <div>
       <label>Jurisdiction Status</label>
       <input type="text" id="jur_status" value="Loading..." readonly />
+    </div>
+  </div>
+
+  <div class="card">
+    <h2><span>IEPA / DocuWare &amp; Phase I/II Auto-Parse Intake</span><span id="parsed_badge">READY</span></h2>
+    <div class="intake-grid">
+      <div>
+        <label>IEPA / State Site ID (e.g., 170000167236)</label>
+        <input type="text" id="state_site_id" placeholder="170000167236" />
+        <button style="margin-top:8px; width:100%;" onclick="autoParseStateRecord()">Auto-Parse Pasted Text</button>
+      </div>
+      <div>
+        <label>Paste DocuWare Metadata, NFR Letter, or Phase I/II Text</label>
+        <textarea id="docuware_paste" rows="3" placeholder="Paste copied text from Illinois EPA Document Explorer / DocuWare here..."></textarea>
+      </div>
     </div>
   </div>
 
